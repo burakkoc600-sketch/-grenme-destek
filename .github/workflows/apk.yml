@@ -1,0 +1,32 @@
+name: APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Android projesini oluştur
+        run: |
+          mkdir www && cp index.html icon.svg www/
+          if [ -d sounds ]; then cp -r sounds www/; fi
+          npm init -y
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7 @capacitor-community/text-to-speech@6
+          npx cap init "Beceri" com.beceri.degerlendirme --web-dir www
+          npx cap add android
+          res=android/app/src/main/res
+          rm -rf $res/mipmap-anydpi-v26
+          for f in $res/mipmap-*/ic_launcher*.png; do cp icon-192.png "$f"; done
+          sed -i 's#</manifest>#<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries></manifest>#' android/app/src/main/AndroidManifest.xml
+      - name: APK derle
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beceri-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
