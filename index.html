@@ -20,7 +20,9 @@ const save=()=>{try{localStorage.setItem('bd:'+person,JSON.stringify([...load(pe
 let sid;
 function btn(label,fn,cls='',parent=T.area){const b=document.createElement('button');b.innerHTML=label;b.className=cls;b.onclick=fn;parent.append(b);return b}
 function row(){const d=document.createElement('div');d.className='row';T.area.append(d);return d}
-const say=t=>new Promise(r=>{const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=.8;u.onend=u.onerror=r;speechSynthesis.speak(u)});
+const N=window.Capacitor?.Plugins||{},TTS=N.TextToSpeech;
+const hush=()=>TTS?TTS.stop().catch(()=>{}):window.speechSynthesis?.cancel();
+const say=t=>TTS?TTS.speak({text:t,lang:'tr-TR',rate:.8}).catch(()=>{}):new Promise(r=>{const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=.8;u.onend=u.onerror=r;speechSynthesis.speak(u)});
 // sounds/kedi.mp3 gibi bir dosya varsa o çalar, yoksa sesli taklit okunur
 const S={kedi:['🐱','miyav miyav','Hayvan'],köpek:['🐶','hav hav','Hayvan'],kuş:['🐦','cik cik cik','Hayvan'],bebek:['👶','ınga ınga','İnsan'],gülme:['😄','ha ha ha','İnsan'],zil:['🔔','zırrr zırrr','Eşya'],kaşık:['🥄','tın tın tın','Eşya'],tren:['🚂','çuf çuf düüt','Taşıt'],araba:['🚗','düt düt','Taşıt'],yağmur:['🌧️','şıp şıp şıp','Doğa'],rüzgâr:['🌬️','vuuu vuuu','Doğa'],davul:['🥁','güm güm güm','Müzik aleti']};
 const sound=k=>new Promise(r=>{const a=new Audio(`sounds/${k}.mp3`);let f=0;const tts=()=>f++||say(S[k][1]).then(r);a.onended=r;a.onerror=tts;a.play().catch(tts)});
@@ -79,19 +81,20 @@ const G=[
 ['4.2','Motor','El becerisi çalışmaları yapar',3,watch,['İpe 5 boncuk dizsin.','Kartona 4 mandal taksın.','6 küçük parçayı kutuya koysun.','3 düğmeyi iliklesin.']],
 ['4.3','Motor','Çizgi çalışmaları yapar',7,trace,Object.keys(lines)]];
 const score=r=>r.t.filter(v=>v==='y').length;
-function home(){token++;speechSynthesis.cancel();app.innerHTML=`<h1>Beceri değerlendirme</h1><p>${esc(person)}</p><div class="list"></div>`;T={area:$('.list')};
+function home(){token++;hush();app.innerHTML=`<h1>Beceri değerlendirme</h1><p>${esc(person)}</p><div class="list"></div>`;T={area:$('.list')};
 let h='';G.forEach((g,i)=>{if(g[1]!==h)T.area.insertAdjacentHTML('beforeend',`<h2>${h=g[1]}</h2>`);const r=results[g[0]];btn(`<span>${g[0]} ${g[2]}</span><b>${r?(r.ok?'✔':'✘')+' '+score(r)+'/'+g[5].length:''}</b>`,()=>play(i))});
 btn('Raporu aç',report,'p');btn('Bireyi değiştir',start)}
 function play(i){const g=G[i],t=[];let help=0,secs=0;
-const next=()=>{const my=++token;speechSynthesis.cancel();help=0;const n=t.length;if(n===g[5].length){results[g[0]]={t,secs:Math.round(secs),ok:score({t})>=g[3],date:new Date().toLocaleDateString('tr-TR')};save();app.innerHTML=`<h1>${results[g[0]].ok?'Ölçüt karşılandı':'Ölçüt karşılanmadı'}</h1><p>Bağımsız başarı: ${score({t})}/${n}</p>`;T={area:app};if(G[i+1])btn('Sonraki oyun',()=>play(i+1),'p');btn('Listeye dön',home);return}
+const next=()=>{const my=++token;hush();help=0;const n=t.length;if(n===g[5].length){results[g[0]]={t,secs:Math.round(secs),ok:score({t})>=g[3],date:new Date().toLocaleDateString('tr-TR')};save();app.innerHTML=`<h1>${results[g[0]].ok?'Ölçüt karşılandı':'Ölçüt karşılanmadı'}</h1><p>Bağımsız başarı: ${score({t})}/${n}</p>`;T={area:app};if(G[i+1])btn('Sonraki oyun',()=>play(i+1),'p');btn('Listeye dön',home);return}
 app.innerHTML=`<div class="row"></div><h2>${g[0]} ${g[2]}</h2><div class="dots">${g[5].map((_,k)=>`<i class="${t[k]||''}"></i>`).join('')}</div><p id="q" style="text-align:center"></p><div id="a"></div>`;
 const start=Date.now();T={area:$('.row'),say:s=>{$('#q').textContent=s;say(s)},done:ok=>{if(my!==token)return;token++;secs+=(Date.now()-start)/1000;t.push(ok?(help?'h':'y'):'n');setTimeout(next,600)}};
 btn('Listeye dön',home);const b=btn('İpucu verildi',()=>{help=1;b.className='sel'});btn('Tekrar söyle',()=>say($('#q').textContent));T.area=$('#a');token=my;g[4](g[5][n])};next()}
 function table(){const prev=old.results||{};return[['Amaç','Ölçüt','Bağımsız','Yardımlı','Yanlış','Süre (sn)','Sonuç','Önceki','Tarih'],...G.map(g=>{const r=results[g[0]],p=prev[g[0]],c=k=>r?r.t.filter(v=>v===k).length:'';return[g[0]+' '+g[2],g[3]+'/'+g[5].length,c('y'),c('h'),c('n'),r?r.secs:'',r?(r.ok?'Karşılandı':'Karşılanmadı'):'Uygulanmadı',p?score(p)+'/'+g[5].length:'',r?r.date:'']})]}
 function report(){app.innerHTML=`<h1>Rapor: ${esc(person)}</h1><div class="scroll"><table>${table().map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div><div class="row"></div>`;T={area:$('.row')};
-btn('Excel için indir (CSV)',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+table().map(r=>r.join(';')).join('\n')],{type:'text/csv'}));a.download=person+'-rapor.csv';a.click()});btn('Yazdır / PDF',()=>print());btn('Listeye dön',home,'p')}
+btn('Excel için indir (CSV)',async()=>{const csv='\ufeff'+table().map(r=>r.join(';')).join('\n'),name=person.replace(/[^\p{L}\p{N}]+/gu,'-')+'-rapor.csv';
+if(N.Filesystem){try{const f=await N.Filesystem.writeFile({path:name,data:csv,directory:'CACHE',encoding:'utf8'});await N.Share.share({url:f.uri})}catch(e){}return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;a.click()});if(!N.Filesystem)btn('Yazdır / PDF',()=>print());btn('Listeye dön',home,'p')}
 function start(){token++;app.innerHTML='<h1>Beceri değerlendirme</h1><p>Bireyin adını veya kodunu yazın.</p><input id="n" aria-label="Ad veya kod"><div class="row"></div>';T={area:$('.row')};
 const go=fresh=>{person=$('#n').value.trim();if(!person)return $('#n').focus();const h=load(person),last=h[h.length-1];if(!fresh&&last){sid=last.id;results=last.results;old=h[h.length-2]||{}}else{sid=Date.now();results={};old=last||{}}home()};
 btn('Yeni değerlendirme',()=>go(true),'p');btn('Son değerlendirmeye devam et',()=>go(false))}
-start();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+start();if(!window.Capacitor&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
