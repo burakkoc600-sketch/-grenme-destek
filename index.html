@@ -1,0 +1,97 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Beceri Değerlendirme</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#14505c">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#17313a;--bg:#eef4f3;--card:#fff;--main:#14505c;--ok:#1f7a4d;--no:#b23a48;--sun:#f4b942}
+*{box-sizing:border-box}body{margin:0;font:18px/1.45 'Atkinson Hyperlegible',system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:900px;margin:auto;padding:16px}button,input{font:inherit;min-height:52px;border-radius:12px;border:2px solid var(--main);padding:8px 16px;background:var(--card);color:var(--ink)}
+button{cursor:pointer}.p{background:var(--main);color:#fff}.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:14px 0}
+.list button{display:flex;justify-content:space-between;gap:8px;width:100%;margin:8px 0;text-align:left}
+.big{font-size:clamp(34px,9vw,60px);min-width:76px}.sel{background:var(--sun)}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:330px;margin:10px auto}.g button{font-size:36px;padding:0;height:80px}
+canvas{display:block;margin:auto;background:#fff;border-radius:16px;touch-action:none;max-width:100%}
+.dots{display:flex;gap:8px;justify-content:center}.dots i{width:24px;height:24px;border:2px solid var(--main);border-radius:6px}.dots .y{background:var(--ok)}.dots .h{background:var(--sun)}.dots .n{background:var(--no)}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:15px;background:#fff}td,th{border:1px solid #bcd;padding:6px;text-align:left}
+@media print{button{display:none}}
+</style></head><body><main id="app"></main><script>
+const $=s=>document.querySelector(s),app=$('#app'),mix=a=>[...a].sort(()=>Math.random()-.5),esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+let person='',results={},old={},T,token=0;
+const load=n=>{try{return JSON.parse(localStorage.getItem('bd:'+n))||[]}catch{return[]}};
+const save=()=>{try{localStorage.setItem('bd:'+person,JSON.stringify([...load(person).filter(s=>s.id!==sid),{id:sid,results}]))}catch{alert('Kayıt yapılamadı. Raporu CSV olarak indirin.')}};
+let sid;
+function btn(label,fn,cls='',parent=T.area){const b=document.createElement('button');b.innerHTML=label;b.className=cls;b.onclick=fn;parent.append(b);return b}
+function row(){const d=document.createElement('div');d.className='row';T.area.append(d);return d}
+const say=t=>new Promise(r=>{const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=.8;u.onend=u.onerror=r;speechSynthesis.speak(u)});
+// sounds/kedi.mp3 gibi bir dosya varsa o çalar, yoksa sesli taklit okunur
+const S={kedi:['🐱','miyav miyav','Hayvan'],köpek:['🐶','hav hav','Hayvan'],kuş:['🐦','cik cik cik','Hayvan'],bebek:['👶','ınga ınga','İnsan'],gülme:['😄','ha ha ha','İnsan'],zil:['🔔','zırrr zırrr','Eşya'],kaşık:['🥄','tın tın tın','Eşya'],tren:['🚂','çuf çuf düüt','Taşıt'],araba:['🚗','düt düt','Taşıt'],yağmur:['🌧️','şıp şıp şıp','Doğa'],rüzgâr:['🌬️','vuuu vuuu','Doğa'],davul:['🥁','güm güm güm','Müzik aleti']};
+const sound=k=>new Promise(r=>{const a=new Audio(`sounds/${k}.mp3`);let f=0;const tts=()=>f++||say(S[k][1]).then(r);a.onended=r;a.onerror=tts;a.play().catch(tts)});
+// 1.1: [yönerge, {grup: öğeler}]
+const groups=[['Türüne göre grupla',{Hayvan:['🐶','🐱'],Taşıt:['🚗','✈️'],Eşya:['🪑','🔑']}],['Rengine göre grupla',{Kırmızı:['🍎','🍓'],Sarı:['🍌','🍋'],Yeşil:['🐸','🥒']}],['Büyüklüğüne göre grupla',{Büyük:['🐘','🏠','🚌'],Küçük:['🐜','🔑','🍒']}],['Bulunduğu yere göre grupla',{Gökyüzü:['✈️','☁️','🌙'],Deniz:['🐟','🐙','🐳']}]];
+function sort([text,g]){T.say(text);const cur=row(),bins=row();let items=mix(Object.entries(g).flatMap(([k,v])=>v.map(e=>[e,k]))),err=0;
+const show=()=>cur.innerHTML=`<span class="big">${items[0][0]}</span>`;show();
+Object.keys(g).forEach(k=>btn(k,()=>{if(items.shift()[1]!==k)err++;items.length?show():T.done(!err)},'',bins))}
+function pattern([seq,ans,o]){T.say('Sırada hangisi var?');row().innerHTML=`<span class="big">${seq} ❓</span>`;const r=row();mix([ans,...o]).forEach(x=>btn(x,()=>T.done(x===ans),'big',r))}
+function diff(set){T.say('Alttaki resimde farklı olan üç yere dokun');const base=mix(set).slice(0,9),other=mix([0,1,2,3,4,5,6,7,8]).slice(0,3),extra=set.filter(x=>!base.includes(x));let found=0,err=0;
+[0,1].forEach(n=>{const d=row();d.className='g';base.forEach((e,i)=>{const k=other.indexOf(i);const b=btn(n&&k>=0?extra[k]:e,()=>{if(!n||b.disabled)return;if(k>=0){b.disabled=1;b.className='sel';if(++found===3)T.done(err<2)}else err++},'',d)})})}
+function puzzle(n){T.say('Parçayı seç, sonra yerine dokun');const c=n===12?4:3,h=n/c,w=Math.min(innerWidth-48,400),pw=w/c,ph=w*.75/h;
+const url=`url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#9bd7f5"/><rect y="210" width="400" height="90" fill="#6cbf5f"/><circle cx="340" cy="55" r="38" fill="#ffd23f"/><text x="20" y="250" font-size="130">🏡</text><text x="210" y="260" font-size="100">🐕</text><text x="60" y="80" font-size="60">🎈</text></svg>')}")`;
+const tile=(b,i)=>Object.assign(b.style,{width:pw+'px',height:ph+'px',padding:0,borderRadius:0,backgroundImage:url,backgroundSize:`${w}px ${w*.75}px`,backgroundPosition:`${-(i%c)*pw}px ${-Math.floor(i/c)*ph}px`});
+const model=row();model.innerHTML=`<div style="width:${w}px;height:${w*.75}px;background:${url.replace(/"/g,"'")} 0/cover"></div>`;
+const t=token;setTimeout(()=>{if(t!==token)return;model.remove();let pick,left=n,err=0;const board=row();board.style.cssText=`display:grid;grid-template-columns:repeat(${c},${pw}px);gap:2px`;const tray=row();
+for(let i=0;i<n;i++){const s=btn('',()=>{if(!pick)return;if(pick.i===i){tile(s,i);s.disabled=1;pick.b.remove();pick=0;if(!--left)T.done(!err)}else err++},'',board);Object.assign(s.style,{width:pw+'px',height:ph+'px',borderRadius:0})}
+mix([...Array(n).keys()]).forEach(i=>{const b=btn('',()=>{[...tray.children].forEach(x=>x.style.outline='');b.style.outline='5px solid var(--sun)';pick={i,b}},'',tray);tile(b,i)})},3000)}
+function memory(set){T.say('Resimlere iyi bak');const all=mix(set),want=all.slice(0,4),r=row(),t=token;r.innerHTML=`<span class="big">${want.join(' ')}</span>`;
+setTimeout(()=>{if(t!==token)return;r.innerHTML='';T.say('Gördüklerini adıyla söyle ve dokun');const picked=[];mix(all.slice(0,8)).forEach(e=>{const b=btn(e,()=>{if(b.disabled)return;b.disabled=1;b.className='big sel';picked.push(e);if(picked.length===4)T.done(picked.every(x=>want.includes(x)))},'big',r)})},6000)}
+function oddSound(){const [a,b]=mix(Object.keys(S)),odd=Math.random()*3|0,r=row();
+const play=async()=>{const t=token;for(let i=0;i<3&&t===token;i++)await sound(i===odd?b:a)};
+btn('🔊 Sesleri dinle',play,'p',r);const q=row();q.innerHTML='Farklı ses hangisiydi? ';[0,1,2].forEach(i=>btn(i+1,()=>T.done(i===odd),'big',q))}
+function whichSound(k){const r=row();btn('🔊 Sesi dinle',()=>sound(k),'p',r);const q=row();
+mix([k,...mix(Object.keys(S).filter(x=>x!==k)).slice(0,3)]).forEach(x=>btn(`${S[x][0]}<br><small>${x}</small>`,()=>{const first=x===k;q.innerHTML='<b>Bu ses hangi gruptan?</b>';[...new Set(Object.values(S).map(v=>v[2]))].forEach(c=>btn(c,()=>T.done(first&&c===S[k][2]),'',q))},'big',q))}
+function repeat(seq){const words=seq.split('-'),pool=isNaN(words[0])?['elma','kalem','top','kedi','araba','masa','kuş','ev']:[...'123456789'];const r=row();let got=[];
+btn('🔊 Diziyi dinle',async()=>{const t=token;for(const w of words){if(t!==token)break;await say(w);await new Promise(z=>setTimeout(z,500))}},'p',r);const q=row();
+pool.forEach(x=>btn(x,()=>{got.push(x);if(got.length===words.length)T.done(got.join('-')===seq)},'big',q))}
+function watch(text){T.area.innerHTML=`<p><b>Uygulayıcı:</b> ${text}</p>`;const r=row();btn('✔ Doğru yaptı',()=>T.done(true),'p',r);btn('✘ Yapamadı',()=>T.done(false),'',r)}
+function canvas(){const c=document.createElement('canvas');c.width=360;c.height=420;T.area.append(c);const x=c.getContext('2d');x.lineCap=x.lineJoin='round';
+const at=e=>{const b=c.getBoundingClientRect();return[(e.clientX-b.left)*360/b.width,(e.clientY-b.top)*420/b.height]};return[c,x,at]}
+const near=(a,b,d)=>Math.hypot(a[0]-b[0],a[1]-b[1])<d;
+function carry([from,to,walls]){T.say('Topu parmağınla hedefe götür');const[c,x,at]=canvas();let p=[...from],drag=0,hit=0,inside=0;
+const draw=()=>{x.clearRect(0,0,360,420);x.fillStyle='#14505c';walls.forEach(w=>x.fillRect(...w));x.font='50px serif';x.textAlign='center';x.textBaseline='middle';x.fillText('🧺',...to);x.fillText('⚽',...p)};draw();
+c.onpointerdown=e=>{drag=near(at(e),p,45);c.setPointerCapture(e.pointerId)};c.onpointerup=()=>drag=0;
+c.onpointermove=e=>{if(!drag)return;const n=at(e),steps=20;let w=false;for(let i=1;i<=steps;i++){const q=[p[0]+(n[0]-p[0])*i/steps,p[1]+(n[1]-p[1])*i/steps];w=w||walls.some(([a,b,W,H])=>q[0]>a-15&&q[0]<a+W+15&&q[1]>b-15&&q[1]<b+H+15)}if(w&&!inside)hit++;inside=w;p=n;draw();if(near(p,to,30)){c.onpointermove=null;T.done(!hit)}}}
+const lines={Yatay:t=>[40+280*t,210],Dikey:t=>[180,40+340*t],Eğik:t=>[50+260*t,370-320*t],Dalgalı:t=>[40+280*t,210+60*Math.sin(t*12.6)],Kavisli:t=>[40+280*t,320-220*Math.sin(t*3.14)],Zikzak:t=>[40+280*t,150+120*Math.abs((t*4)%2-1)],Dairesel:t=>[180+120*Math.sin(t*6.28),210-120*Math.cos(t*6.28)]};
+function trace(k){T.say(k+' çizgiyi yeşil noktadan başlayarak takip et');const[c,x,at]=canvas(),P=[...Array(101)].map((_,i)=>lines[k](i/100));let i=0,off=0,all=0,drag=0;
+x.strokeStyle='#cfe0df';x.lineWidth=36;x.beginPath();P.forEach(p=>x.lineTo(...p));x.stroke();[[P[0],'#1f7a4d'],[P[100],'#b23a48']].forEach(([p,col],n)=>{x.fillStyle=col;x.beginPath();x.arc(...p,n?10:16,0,7);x.fill()});
+let last;c.onpointerdown=e=>{const q=at(e);if(near(q,P[i],35)){drag=1;last=q;c.setPointerCapture(e.pointerId)}};c.onpointerup=()=>drag=0;
+c.onpointermove=e=>{if(!drag)return;const q=at(e);x.strokeStyle='#14505c';x.lineWidth=7;x.beginPath();x.moveTo(...last);x.lineTo(...q);x.stroke();last=q;all++;if(!P.some(p=>near(p,q,24)))off++;for(let j=Math.min(i+6,100);j>i;j--)if(near(q,P[j],24)){i=j;break}if(i>=98){c.onpointermove=null;T.done(off/all<=.1)}}}
+const F=['🍎','🚗','🐶','⚽','🌳','🏠','⭐','🐟','🎈','🔑','🌙','🦋'];
+// [kod, alan, amaç, gereken başarı, oyun, denemeler]
+const G=[
+['1.1','Görsel','Nesne resimlerini gruplar',3,sort,groups],
+['1.2','Görsel','Örüntü oluşturur',3,pattern,[['🔴🔵🔴🔵','🔴',['🔵','🟢']],['⭐🔺🔺⭐🔺🔺','⭐',['🔺','🟦']],['🍎🍌🍇🍎🍌','🍇',['🍎','🍌']],['🟡🟡🟢🟢🟡🟡🟢','🟢',['🟡','🔴']]]],
+['1.3','Görsel','Resimler arasındaki farkları işaretler',3,diff,[F,F,F,F]],
+['1.4','Görsel','Parça-bütün ilişkisini kurar',3,puzzle,[3,6,12]],
+['1.5','Görsel','Saklanan nesnelerin adlarını söyler',3,memory,[F,F,F,F]],
+['2.1','İşitsel','Farklı sese tepki verir',3,oddSound,[0,0,0,0]],
+['2.2','İşitsel','Sesin ait olduğu varlığı ve kategoriyi gösterir',3,whichSound,mix(Object.keys(S)).slice(0,4)],
+['2.3','İşitsel','Rakam ve sözcük dizisini tekrar eder',4,repeat,['3-8','2-7-4','elma-kalem-top','kedi-araba-masa-kuş']],
+['3.1','Dokunsal','Dokunsal özelliklerine göre gruplar',3,watch,['Sünger ve tahta blokları sert-yumuşak diye ayırsın.','Zımpara ve camı pürüzlü-düz diye ayırsın.','Peluş ve plastiği tüylü-tüysüz diye ayırsın.','Lastik ve tahtayı esnek-sert diye ayırsın.']],
+['3.2','Dokunsal','Dokunduğu nesneleri sırayla söyler',3,watch,['Görmeden sırayla: sünger, top.','Görmeden sırayla: kaşık, blok, peluş.','Görmeden sırayla: anahtar, kalem, top.','Görmeden sırayla: sünger, blok, top, peluş.']],
+['4.1','Motor','El göz koordinasyonu',3,carry,[[[50,370],[310,60],[]],[[50,370],[310,60],[[0,200,230,20]]],[[50,370],[310,60],[[0,270,240,20],[120,140,240,20]]],[[50,370],[50,50],[[0,210,270,20]]]]],
+['4.2','Motor','El becerisi çalışmaları yapar',3,watch,['İpe 5 boncuk dizsin.','Kartona 4 mandal taksın.','6 küçük parçayı kutuya koysun.','3 düğmeyi iliklesin.']],
+['4.3','Motor','Çizgi çalışmaları yapar',7,trace,Object.keys(lines)]];
+const score=r=>r.t.filter(v=>v==='y').length;
+function home(){token++;speechSynthesis.cancel();app.innerHTML=`<h1>Beceri değerlendirme</h1><p>${esc(person)}</p><div class="list"></div>`;T={area:$('.list')};
+let h='';G.forEach((g,i)=>{if(g[1]!==h)T.area.insertAdjacentHTML('beforeend',`<h2>${h=g[1]}</h2>`);const r=results[g[0]];btn(`<span>${g[0]} ${g[2]}</span><b>${r?(r.ok?'✔':'✘')+' '+score(r)+'/'+g[5].length:''}</b>`,()=>play(i))});
+btn('Raporu aç',report,'p');btn('Bireyi değiştir',start)}
+function play(i){const g=G[i],t=[];let help=0,secs=0;
+const next=()=>{const my=++token;speechSynthesis.cancel();help=0;const n=t.length;if(n===g[5].length){results[g[0]]={t,secs:Math.round(secs),ok:score({t})>=g[3],date:new Date().toLocaleDateString('tr-TR')};save();app.innerHTML=`<h1>${results[g[0]].ok?'Ölçüt karşılandı':'Ölçüt karşılanmadı'}</h1><p>Bağımsız başarı: ${score({t})}/${n}</p>`;T={area:app};if(G[i+1])btn('Sonraki oyun',()=>play(i+1),'p');btn('Listeye dön',home);return}
+app.innerHTML=`<div class="row"></div><h2>${g[0]} ${g[2]}</h2><div class="dots">${g[5].map((_,k)=>`<i class="${t[k]||''}"></i>`).join('')}</div><p id="q" style="text-align:center"></p><div id="a"></div>`;
+const start=Date.now();T={area:$('.row'),say:s=>{$('#q').textContent=s;say(s)},done:ok=>{if(my!==token)return;token++;secs+=(Date.now()-start)/1000;t.push(ok?(help?'h':'y'):'n');setTimeout(next,600)}};
+btn('Listeye dön',home);const b=btn('İpucu verildi',()=>{help=1;b.className='sel'});btn('Tekrar söyle',()=>say($('#q').textContent));T.area=$('#a');token=my;g[4](g[5][n])};next()}
+function table(){const prev=old.results||{};return[['Amaç','Ölçüt','Bağımsız','Yardımlı','Yanlış','Süre (sn)','Sonuç','Önceki','Tarih'],...G.map(g=>{const r=results[g[0]],p=prev[g[0]],c=k=>r?r.t.filter(v=>v===k).length:'';return[g[0]+' '+g[2],g[3]+'/'+g[5].length,c('y'),c('h'),c('n'),r?r.secs:'',r?(r.ok?'Karşılandı':'Karşılanmadı'):'Uygulanmadı',p?score(p)+'/'+g[5].length:'',r?r.date:'']})]}
+function report(){app.innerHTML=`<h1>Rapor: ${esc(person)}</h1><div class="scroll"><table>${table().map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div><div class="row"></div>`;T={area:$('.row')};
+btn('Excel için indir (CSV)',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+table().map(r=>r.join(';')).join('\n')],{type:'text/csv'}));a.download=person+'-rapor.csv';a.click()});btn('Yazdır / PDF',()=>print());btn('Listeye dön',home,'p')}
+function start(){token++;app.innerHTML='<h1>Beceri değerlendirme</h1><p>Bireyin adını veya kodunu yazın.</p><input id="n" aria-label="Ad veya kod"><div class="row"></div>';T={area:$('.row')};
+const go=fresh=>{person=$('#n').value.trim();if(!person)return $('#n').focus();const h=load(person),last=h[h.length-1];if(!fresh&&last){sid=last.id;results=last.results;old=h[h.length-2]||{}}else{sid=Date.now();results={};old=last||{}}home()};
+btn('Yeni değerlendirme',()=>go(true),'p');btn('Son değerlendirmeye devam et',()=>go(false))}
+start();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
